@@ -34,7 +34,9 @@ jobs:
   test:
     # Behavior gate. Matrix across all supported Python versions.
     name: test (py${{ matrix.python }})
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest (26.04) has no Python 3.9 to install, and 3.9 is
+    # still supported (requires-python in pyproject.toml).
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

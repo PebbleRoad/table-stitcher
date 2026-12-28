@@ -961,6 +961,29 @@ def _resolve_ref(doc: Any, ref: str) -> Optional[Any]:
     return coll[n]
 
 
+_NUMBER_RE = re.compile(r"\d+")
+# A number standing alone at the start or end of a heading: where a page number prints.
+_EDGE_NUMBER_RE = re.compile(r"^\d+(?=\s)|(?<=\s)\d+$")
+
+
+def _same_numbers(text: str, page: Any, other: str, other_page: Any) -> bool:
+    """
+    True when two headings state the same numbers, page numbers set aside.
+
+    ``tokenize`` drops digits, so ``Q3 FY25 results`` and ``Q4 FY25 results``
+    share every token; their numbers are what tells them apart. A number that
+    stands alone at either end and equals the page it prints on is a page
+    number: it differs on every page of one running header.
+    """
+
+    def without_page(t: str, p: Any) -> str:
+        return _EDGE_NUMBER_RE.sub(lambda m: "" if m.group() == str(p) else m.group(), t)
+
+    return _NUMBER_RE.findall(text) == _NUMBER_RE.findall(other) or _NUMBER_RE.findall(
+        without_page(text, page)
+    ) == _NUMBER_RE.findall(without_page(other, other_page))
+
+
 def _detect_running_furniture(doc: Any, cfg: MultiPageConfig) -> set[str]:
     """
     Identify headings that are actually running headers, not section boundaries.
@@ -977,23 +1000,27 @@ def _detect_running_furniture(doc: Any, cfg: MultiPageConfig) -> set[str]:
     near-duplicate on another page, so it correctly stays a blocker — unlike a
     looser containment metric, which a short subset string (a TOC entry, say)
     would spuriously satisfy.
+
+    The numbers must agree too (``_same_numbers``): ``Q3 FY25 results`` and
+    ``Q4 FY25 results`` head two tables, they are not one running header.
     """
     texts = getattr(doc, "texts", []) or []
     # (ref, tokens, page, label) for every text node — the comparison pool.
-    nodes: list[tuple[str, set, Any, str]] = []
+    nodes: list[tuple[str, set, Any, str, str]] = []
     for i, item in enumerate(texts):
         prov = getattr(item, "prov", None) or []
         page = getattr(prov[0], "page_no", None) if prov else None
-        nodes.append((f"#/texts/{i}", tokenize(_norm_text(item)), page, _label_str(item)))
+        text = _norm_text(item)
+        nodes.append((f"#/texts/{i}", tokenize(text), page, _label_str(item), text))
 
     furniture: set[str] = set()
-    for ref, toks, page, label in nodes:
+    for ref, toks, page, label, text in nodes:
         if label not in _BLOCKING_LABELS or not toks or page is None:
             continue
-        for ref2, toks2, page2, _ in nodes:
+        for ref2, toks2, page2, _, text2 in nodes:
             if ref2 == ref or page2 is None or page2 == page or not toks2:
                 continue
-            if jaccard(toks, toks2) >= 0.8:
+            if jaccard(toks, toks2) >= 0.8 and _same_numbers(text, page, text2, page2):
                 furniture.add(ref)
                 break
     return furniture

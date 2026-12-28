@@ -15,6 +15,7 @@ Intent (why these matter):
   (the same heading repeated atop each page) must STILL merge.
 """
 
+import pytest
 from docling_core.types.doc import (
     BoundingBox,
     CoordOrigin,
@@ -136,6 +137,48 @@ def test_running_header_between_fragments_still_merges():
 
     stitch_tables(doc)
     assert _is_blanked(doc.tables[1]), "a true continuation should still be stitched"
+
+
+def _two_headed_tables(first, second):
+    """A table on each of two pages, each under its own heading."""
+    doc = _new_doc()
+    for page, heading in ((1, first), (2, second)):
+        doc.add_text(label=DocItemLabel.SECTION_HEADER, text=heading, prov=_prov(page, 60))
+        doc.add_table(
+            data=_table_data(PLAN_HEADER, [[f"Row {page}", "1", "2", "3"]]), prov=_prov(page, 90)
+        )
+    return doc
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ("Q3 FY25 GAAP to non-GAAP bridge", "Q4 FY25 GAAP to non-GAAP bridge"),
+        ("FY25 GAAP to non-GAAP bridge", "Q4 FY25 GAAP to non-GAAP bridge"),
+        ("Balance sheet 2024", "Balance sheet 2025"),
+    ],
+)
+def test_headings_that_differ_in_a_number_block_merge(first, second):
+    """One slide per quarter: the headings differ only in a number => two tables."""
+    doc = _two_headed_tables(first, second)
+    stitch_tables(doc)
+    assert not _is_blanked(doc.tables[1])
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ("Summary of benefits 2025 Page 1", "Summary of benefits 2025 Page 2"),
+        ("1 Summary of benefits", "2 Summary of benefits"),
+        # a footnote mark read as "1" equals page 1's number, and is the same mark on page 2
+        ("Summary of benefits 1", "Summary of benefits 1"),
+    ],
+)
+def test_running_header_with_its_page_number_still_merges(first, second):
+    """A running header that prints the page number is still furniture => merge."""
+    doc = _two_headed_tables(first, second)
+    stitch_tables(doc)
+    assert _is_blanked(doc.tables[1])
 
 
 def test_guard_disabled_restores_legacy_merge():

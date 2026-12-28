@@ -7,6 +7,15 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+
+- **Headings that differ only in a number were taken for one running header**
+  (`adapters/docling.py`). The comparison drops digits, so `Q3 FY25 results`
+  and `Q4 FY25 results` scored 1.0, the heading did not block, and two tables
+  were merged under the first one's header. The numbers must now agree too; a
+  number standing alone at either end that equals its page is a page number and
+  is set aside.
+
 ## [0.5.3] — 2026-10-02
 
 ### Fixed

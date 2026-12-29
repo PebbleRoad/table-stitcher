@@ -7,6 +7,8 @@ the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [0.5.4] — 2026-12-29
+
 ### Fixed
 
 - **Headings that differ only in a number were taken for one running header**
